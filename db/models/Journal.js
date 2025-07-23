@@ -30,10 +30,14 @@ const journalSchema = new mongoose.Schema({
     tags: {
         type: [String]
     },
-    desription: {
+    description: {
         type: String
     },
-    time: {
+    lastUpdated: {
+        type: Date,
+        required: true,
+    },
+    created: {
         type: Date,
         default: Date.now,
         required: true,

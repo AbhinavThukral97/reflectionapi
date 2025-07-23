@@ -37,10 +37,6 @@ const userSchema = new mongoose.Schema({
         type: String,
         default: accessTypes.unverified
     },
-    scalesUsed: [{
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'Reporting Scale'
-    }],
     created: {
         type: Date,
         default: Date.now
