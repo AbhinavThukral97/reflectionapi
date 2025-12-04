@@ -1,21 +1,5 @@
-const { default: mongoose, mongo } = require("mongoose");
+const { default: mongoose } = require("mongoose");
 const { scaleStatusTypes } = require("../../utils/constants/scaleStatus");
-
-const scaleReviewSchema = new mongoose.Schema({
-    question: {
-        type: String,
-        required: true,
-    },
-    response: {
-        type: String,
-        required: true,
-    },
-    time: {
-        type: Date,
-        default: Date.now,
-        required: true,
-    }
-});
 
 const reportingScaleSchema = new mongoose.Schema({
     min: {
@@ -31,7 +15,6 @@ const reportingScaleSchema = new mongoose.Schema({
         min: 1,
         required: true,
     },
-    scaleReview: [scaleReviewSchema],
     scaleReference: {
         type: String
     },
@@ -50,5 +33,8 @@ const reportingScaleSchema = new mongoose.Schema({
         default: scaleStatusTypes.enabled
     }
 });
+
+// Add indexes for better query performance
+reportingScaleSchema.index({ userId: 1, status: 1 });
 
 module.exports = mongoose.model('ReportingScale', reportingScaleSchema);

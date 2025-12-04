@@ -3,13 +3,14 @@ const { mediaTypes } = require("../utils/constants/media")
 
 const ValidJournal = z.object({
     reportingScaleId: z.string().min(1),
-    reportedValue: z.number().int().gte(0).lte(99999),
+    reportedValue: z.coerce.number().int().gte(0).lte(99999),
+    journalDate: z.coerce.date(),
     mediaLinks: z.array(z.object({
-        mediaLink: z.url(),
-        mediaType: z.literal(Object.values(mediaTypes))
-    })),
-    tags: z.array(z.string(100)),
-    description: z.string().max(1000),
+        mediaLink: z.string().url(),
+        mediaType: z.enum(Object.values(mediaTypes))
+    })).optional().default([]),
+    tags: z.array(z.string().max(100)).optional().default([]),
+    description: z.string().max(1000).optional().default(''),
 })
 
 const ValidateJournal = (body) => ValidJournal.safeParseAsync(body)

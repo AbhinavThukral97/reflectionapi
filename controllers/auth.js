@@ -4,55 +4,232 @@ const jwt = require('jsonwebtoken');
 const z = require("zod/v4");
 const { accessTypes } = require('../utils/constants/access');
 const { userTypes } = require('../utils/constants/user');
+const { logAudit } = require('../utils/auditLogger');
 
 const { ValidateUser, ValidateLoginAttempt } = require('../validation/user');
 
 const registerUser = async (req, res) => {
-    const value = await ValidateUser(req.body)
-    if (!value.success) return res.status(400).send(z.prettifyError(value.error))
-    // Check existing user
-    const emailExists = await User.findOne({ email: value.data.email });
-    const phoneExists = await User.findOne({ phone: value.data.phone });
-    if (emailExists || phoneExists) return res.status(400).send('User with this email or phone number already exists')
+    try {
+        const value = await ValidateUser(req.body)
+        if (!value.success) return res.status(400).send(z.prettifyError(value.error))
 
-    // Password hash
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(value.data.password, salt);
+        // Check existing user by email
+        const emailExists = await User.findOne({ email: value.data.email });
+        if (emailExists) return res.status(400).send('User with this email already exists')
 
-    const user = new User({
-        name: value.data.name,
-        email: value.data.email,
-        phone: value.data.phone,
-        password: hashedPassword,
-        userType: value.data.user,
-        access: accessTypes.enabled,
-        createdBy: userTypes.admin,
-        created: new Date()
-    });
-    const savedUser = await user.save();
-    res.status(200).send(savedUser);
+        // Hash phone to check for duplicates (since phone is encrypted)
+        const crypto = require('crypto');
+        const phoneHash = crypto.createHash('sha256').update(value.data.phone).digest('hex');
+        const phoneExists = await User.findOne({ phoneHash });
+        if (phoneExists) return res.status(400).send('User with this phone number already exists')
+
+        // Password hash with bcrypt (NIST compliant)
+        const salt = await bcrypt.genSalt(12); // Increased from 10 to 12 for better security
+        const hashedPassword = await bcrypt.hash(value.data.password, salt);
+
+        const user = new User({
+            name: value.data.name,
+            email: value.data.email,
+            phone: value.data.phone, // Will be encrypted by pre-save hook
+            password: hashedPassword,
+            userType: value.data.user,
+            access: accessTypes.enabled,
+            createdBy: userTypes.admin,
+            created: new Date(),
+            gdprConsent: value.data.gdprConsent || false,
+            dataProcessingConsent: value.data.dataProcessingConsent || false,
+            gdprConsentDate: value.data.gdprConsent ? new Date() : null,
+            lastPasswordChange: new Date(),
+            dataRetentionDate: new Date(Date.now() + 7 * 365 * 24 * 60 * 60 * 1000) // 7 years (HIPAA requirement)
+        });
+
+        const savedUser = await user.save();
+
+        // Log audit trail
+        await logAudit({
+            userId: savedUser._id,
+            action: 'CREATE',
+            resource: 'User',
+            resourceId: savedUser._id,
+            req,
+            success: true,
+            details: 'New user registered'
+        });
+
+        res.status(200).send(savedUser);
+    } catch (error) {
+        console.error('Registration error:', error);
+        res.status(500).send('Registration failed');
+    }
 }
 
 const login = async (req, res) => {
-    const value = await ValidateLoginAttempt(req.body);
-    if (!value.success) return res.status(400).send(z.prettifyError(value.error));
-    // Check existing user
-    const emailExists = await User.findOne({ email: value.data.user });
-    const phoneExists = await User.findOne({ phone: value.data.user });
-    if (emailExists || phoneExists) {
-        const password = emailExists ? emailExists.password : phoneExists.password;
-        const validPassword = await bcrypt.compare(value.data.password, password);
-        if (!validPassword) return res.status(400).send('Invalid password');
-        else {
-            const user = emailExists ? emailExists : phoneExists;
-            const token = jwt.sign({ _id: user._id }, process.env.JWT_TOKEN_SECRET, { expiresIn: '1d' });
-            return res.header('auth-token', token).send(token);
+    try {
+        const value = await ValidateLoginAttempt(req.body);
+        if (!value.success) return res.status(400).send(z.prettifyError(value.error));
+
+        // Check existing user by email
+        const user = await User.findOne({ email: value.data.user });
+
+        if (!user) {
+            // Log failed login attempt
+            await logAudit({
+                userId: 'UNKNOWN',
+                action: 'LOGIN_FAILED',
+                resource: 'User',
+                req,
+                success: false,
+                details: `Failed login attempt for: ${value.data.user}`
+            });
+            return res.status(400).send('Invalid credentials');
         }
+
+        // Check if user is anonymized
+        if (user.isAnonymized) {
+            return res.status(403).send('This account has been deactivated');
+        }
+
+        // Validate password
+        const validPassword = await bcrypt.compare(value.data.password, user.password);
+
+        if (!validPassword) {
+            // Log failed login attempt
+            await logAudit({
+                userId: user._id,
+                action: 'LOGIN_FAILED',
+                resource: 'User',
+                resourceId: user._id,
+                req,
+                success: false,
+                details: 'Invalid password'
+            });
+            return res.status(400).send('Invalid credentials');
+        }
+
+        // Check if GDPR consent is given (required for login)
+        if (!user.gdprConsent || !user.dataProcessingConsent) {
+            return res.status(403).send('You must provide consent to process your data before logging in.');
+        }
+
+        // Generate JWT token with additional security claims
+        const token = jwt.sign(
+            {
+                _id: user._id,
+                email: user.email,
+                userType: user.userType
+            },
+            process.env.JWT_TOKEN_SECRET,
+            {
+                expiresIn: '8h', // Reduced from 1d for better security
+                issuer: 'reflection-app',
+                audience: 'reflection-api'
+            }
+        );
+
+        // Update last login
+        user.lastLogin = new Date();
+        await user.save();
+
+        // Log successful login
+        await logAudit({
+            userId: user._id,
+            action: 'LOGIN',
+            resource: 'User',
+            resourceId: user._id,
+            req,
+            success: true,
+            details: 'Successful login'
+        });
+
+        return res.header('auth-token', token).send({
+            token,
+            expiresIn: '8h',
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                userType: user.userType
+            }
+        });
+    } catch (error) {
+        console.error('Login error:', error);
+        res.status(500).send('Login failed');
     }
-    return res.status(400).send('User with this email or phone number was not found')
+}
+
+const updatePreferences = async (req, res) => {
+    try {
+        const userId = req.user._id;
+        const { journalFrequency, reminderTime, onboardingCompleted } = req.body;
+
+        // Build update object for onboarding preferences
+        const updateData = {};
+        if (journalFrequency) {
+            if (!['daily', 'twice-daily', 'weekly', 'custom'].includes(journalFrequency)) {
+                return res.status(400).send('Invalid journal frequency');
+            }
+            updateData['onboardingPreferences.journalFrequency'] = journalFrequency;
+        }
+
+        if (reminderTime) {
+            if (reminderTime.hour !== undefined) {
+                if (reminderTime.hour < 0 || reminderTime.hour > 23) {
+                    return res.status(400).send('Invalid hour (must be 0-23)');
+                }
+                updateData['onboardingPreferences.reminderTime.hour'] = reminderTime.hour;
+            }
+            if (reminderTime.minute !== undefined) {
+                if (reminderTime.minute < 0 || reminderTime.minute > 59) {
+                    return res.status(400).send('Invalid minute (must be 0-59)');
+                }
+                updateData['onboardingPreferences.reminderTime.minute'] = reminderTime.minute;
+            }
+        }
+
+        if (onboardingCompleted !== undefined) {
+            updateData['onboardingPreferences.onboardingCompleted'] = onboardingCompleted;
+            if (onboardingCompleted) {
+                updateData['onboardingPreferences.onboardingCompletedDate'] = new Date();
+            }
+        }
+
+        if (Object.keys(updateData).length === 0) {
+            return res.status(400).send('No valid preferences provided');
+        }
+
+        const user = await User.findByIdAndUpdate(
+            userId,
+            { $set: updateData },
+            { new: true, runValidators: true }
+        );
+
+        if (!user) {
+            return res.status(404).send('User not found');
+        }
+
+        // Log audit trail
+        await logAudit({
+            userId: user._id,
+            action: 'UPDATE',
+            resource: 'UserPreferences',
+            resourceId: user._id,
+            req,
+            success: true,
+            details: 'User preferences updated'
+        });
+
+        res.status(200).send({
+            message: 'Preferences updated successfully',
+            preferences: user.onboardingPreferences
+        });
+    } catch (error) {
+        console.error('Update preferences error:', error);
+        res.status(500).send('Failed to update preferences');
+    }
 }
 
 module.exports = {
     registerUser,
-    login
+    login,
+    updatePreferences
 }
