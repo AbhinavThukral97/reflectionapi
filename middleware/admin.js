@@ -8,7 +8,7 @@ const admin = async (req, res, next) => {
     try {
         const verified = jwt.verify(token, process.env.JWT_TOKEN_SECRET);
         const fetchUser = await User.findById(verified._id);
-        if(fetchUser.role !== userTypes.admin) {
+        if(fetchUser.userType !== userTypes.admin) {
             return res.status(401).send('Unauthorized request for this account');
         } else {
             req.user = verified;

@@ -8,7 +8,9 @@ const ValidUser = z.object({
     phone: z.e164(),
     password: z.string().min(6),
     userType: z.literal(Object.values(userTypes)),
-    createdBy: z.string()
+    createdBy: z.string(),
+    gdprConsent: z.boolean().optional(),
+    dataProcessingConsent: z.boolean().optional()
 })
 
 const ValidLoginAttempt = z.object({

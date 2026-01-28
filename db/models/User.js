@@ -22,12 +22,6 @@ const userSchema = new mongoose.Schema({
         required: true,
         min: 10,
     },
-    // Hashed phone for searching (since encrypted data can't be searched)
-    phoneHash: {
-        type: String,
-        required: true,
-        unique: true,
-    },
     password: {
         type: String,
         required: true,
@@ -94,6 +88,19 @@ const userSchema = new mongoose.Schema({
             type: String,
             enum: ['daily', 'twice-daily', 'weekly', 'custom']
         },
+        // Custom frequency configuration (used when journalFrequency is 'custom')
+        customFrequency: {
+            daysOfWeek: [{
+                type: Number,
+                min: 0,  // 0 = Sunday
+                max: 6   // 6 = Saturday
+            }],
+            timesPerDay: {
+                type: Number,
+                min: 1,
+                default: 1
+            }
+        },
         reminderTime: {
             hour: {
                 type: Number,
@@ -113,6 +120,13 @@ const userSchema = new mongoose.Schema({
         onboardingCompletedDate: {
             type: Date
         }
+    },
+    // App phase tracking (phase 1 or phase 2)
+    phase: {
+        type: Number,
+        enum: [1, 2],
+        default: 1,
+        required: true
     }
 });
 

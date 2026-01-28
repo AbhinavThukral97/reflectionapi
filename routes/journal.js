@@ -5,7 +5,7 @@ const auth = require('../middleware/auth');
 const { uploadJournalMedia } = require('../middleware/s3Upload');
 
 router.post('/new', auth, uploadJournalMedia, JournalController.newJournal );
-router.post('/update/:id', auth, uploadJournalMedia, JournalController.updateJournal );
+router.patch('/update/:id', auth, uploadJournalMedia, JournalController.updateJournal );
 
 router.get('/records', auth, JournalController.fetchAllJournalsByUser );
 router.get('/month/:year/:month', auth, JournalController.fetchJournalsByMonth );

@@ -30,7 +30,7 @@ const registerUser = async (req, res) => {
         const user = new User({
             name: value.data.name,
             email: value.data.email,
-            phone: value.data.phone, // Will be encrypted by pre-save hook
+            phone: value.data.phone, // Will be encrypted by pre-save hook (which also sets phoneHash)
             password: hashedPassword,
             userType: value.data.user,
             access: accessTypes.enabled,
@@ -160,7 +160,7 @@ const login = async (req, res) => {
 const updatePreferences = async (req, res) => {
     try {
         const userId = req.user._id;
-        const { journalFrequency, reminderTime, onboardingCompleted } = req.body;
+        const { journalFrequency, customFrequency, reminderTime, onboardingCompleted } = req.body;
 
         // Build update object for onboarding preferences
         const updateData = {};
@@ -169,6 +169,24 @@ const updatePreferences = async (req, res) => {
                 return res.status(400).send('Invalid journal frequency');
             }
             updateData['onboardingPreferences.journalFrequency'] = journalFrequency;
+        }
+
+        if (customFrequency) {
+            if (customFrequency.daysOfWeek) {
+                if (!Array.isArray(customFrequency.daysOfWeek)) {
+                    return res.status(400).send('daysOfWeek must be an array');
+                }
+                if (!customFrequency.daysOfWeek.every(day => day >= 0 && day <= 6)) {
+                    return res.status(400).send('daysOfWeek must contain values between 0-6 (Sunday-Saturday)');
+                }
+                updateData['onboardingPreferences.customFrequency.daysOfWeek'] = customFrequency.daysOfWeek;
+            }
+            if (customFrequency.timesPerDay !== undefined) {
+                if (customFrequency.timesPerDay < 1) {
+                    return res.status(400).send('timesPerDay must be at least 1');
+                }
+                updateData['onboardingPreferences.customFrequency.timesPerDay'] = customFrequency.timesPerDay;
+            }
         }
 
         if (reminderTime) {
@@ -228,8 +246,127 @@ const updatePreferences = async (req, res) => {
     }
 }
 
+const getPreferences = async (req, res) => {
+    try {
+        const userId = req.user._id;
+        const user = await User.findById(userId).select('onboardingPreferences');
+
+        if (!user) {
+            return res.status(404).send('User not found');
+        }
+
+        res.status(200).send({
+            preferences: user.onboardingPreferences
+        });
+    } catch (error) {
+        console.error('Get preferences error:', error);
+        res.status(500).send('Failed to fetch preferences');
+    }
+}
+
+const getPhase = async (req, res) => {
+    try {
+        const userId = req.user._id;
+        const user = await User.findById(userId).select('phase');
+
+        if (!user) {
+            return res.status(404).send('User not found');
+        }
+
+        res.status(200).send({ phase: user.phase });
+    } catch (error) {
+        console.error('Get phase error:', error);
+        res.status(500).send('Failed to get user phase');
+    }
+}
+
+const setAllUsersPhase = async (req, res) => {
+    try {
+        const { phase } = req.body;
+
+        if (!phase || ![1, 2].includes(phase)) {
+            return res.status(400).send('Phase must be 1 or 2');
+        }
+
+        const result = await User.updateMany(
+            {},
+            { $set: { phase } }
+        );
+
+        // Log audit trail
+        await logAudit({
+            userId: req.user._id,
+            action: 'UPDATE',
+            resource: 'AllUsers',
+            req,
+            success: true,
+            details: `Set all users to phase ${phase}. Updated ${result.modifiedCount} users.`
+        });
+
+        res.status(200).send({
+            message: `Successfully set all users to phase ${phase}`,
+            modifiedCount: result.modifiedCount
+        });
+    } catch (error) {
+        console.error('Set all users phase error:', error);
+        res.status(500).send('Failed to set phase for all users');
+    }
+}
+
+const setUserPhase = async (req, res) => {
+    try {
+        const { userId, phase } = req.body;
+
+        if (!userId) {
+            return res.status(400).send('User ID is required');
+        }
+
+        if (!phase || ![1, 2].includes(phase)) {
+            return res.status(400).send('Phase must be 1 or 2');
+        }
+
+        const user = await User.findByIdAndUpdate(
+            userId,
+            { $set: { phase } },
+            { new: true, runValidators: true }
+        );
+
+        if (!user) {
+            return res.status(404).send('User not found');
+        }
+
+        // Log audit trail
+        await logAudit({
+            userId: req.user._id,
+            action: 'UPDATE',
+            resource: 'User',
+            resourceId: userId,
+            req,
+            success: true,
+            details: `Set user ${userId} to phase ${phase}`
+        });
+
+        res.status(200).send({
+            message: `Successfully set user to phase ${phase}`,
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                phase: user.phase
+            }
+        });
+    } catch (error) {
+        console.error('Set user phase error:', error);
+        res.status(500).send('Failed to set user phase');
+    }
+}
+
 module.exports = {
     registerUser,
     login,
-    updatePreferences
+    updatePreferences,
+    getPreferences,
+    getPhase,
+    setAllUsersPhase,
+    setUserPhase
 }

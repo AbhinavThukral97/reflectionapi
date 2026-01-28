@@ -65,9 +65,29 @@ const updateJournal = async (req, res) => {
             return res.status(400).send('Journal ID not found.')
         }
         // Check if journal is owned by the user
-        if (fetchedJournalEntry.userId !== fetchedUser._id) {
+        if (fetchedJournalEntry.userId.toString() !== fetchedUser._id.toString()) {
             return res.status(401).send('Unauthorized to update journal.')
         }
+
+        // Check if the date is being changed and if another journal exists for the new date
+        const newJournalDate = new Date(value.data.journalDate);
+        const startOfDay = new Date(newJournalDate.getFullYear(), newJournalDate.getMonth(), newJournalDate.getDate(), 0, 0, 0, 0);
+        const endOfDay = new Date(newJournalDate.getFullYear(), newJournalDate.getMonth(), newJournalDate.getDate(), 23, 59, 59, 999);
+
+        const existingJournalForDate = await Journal.findOne({
+            userId: req.user._id,
+            status: journalStatusTypes.active,
+            journalDate: {
+                $gte: startOfDay,
+                $lte: endOfDay
+            },
+            _id: { $ne: fetchedJournalEntry._id } // Exclude current journal from check
+        });
+
+        if (existingJournalForDate) {
+            return res.status(400).send('A journal entry already exists for this date. Only one journal entry per day is allowed.')
+        }
+
         // Find if reporting scale ID is valid
         const fetchedReportingScale = await ReportingScale.findById(value.data.reportingScaleId)
         if (!fetchedReportingScale) {
