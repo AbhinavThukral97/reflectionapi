@@ -166,7 +166,7 @@ const fetchScaleById = async (req,res) => {
 const getActiveScale = async (req, res) => {
     try {
         console.log('GET /api/scale/active - User ID:', req.user._id);
-        const activeScale = await ReportingScale.findOne({ userId: req.user._id, status: scaleStatusTypes.active });
+        const activeScale = await ReportingScale.findOne({ userId: req.user._id.toString(), status: scaleStatusTypes.active });
         if (!activeScale) {
             console.log('GET /api/scale/active - No active scale found');
             return res.status(404).send('No active reporting scale found for the user.');
@@ -179,33 +179,11 @@ const getActiveScale = async (req, res) => {
     }
 }
 
-const hardDeleteScale = async (req, res) => {
-    try {
-        const reportingScaleId = req.params.id;
-        const fetchedUser = await User.findById(req.user._id);
-        const fetchedReportingScale = await ReportingScale.findById(reportingScaleId);
-        // Check if reporting scale is owned by the user
-        if (!fetchedReportingScale) {
-            return res.status(400).send('Reporting scale ID not found.')
-        }
-        if (fetchedReportingScale.userId !== fetchedUser._id.toString()) {
-            return res.status(401).send('Unauthorized to delete reporting scale.')
-        }
-        // Hard delete reporting scale
-        await ReportingScale.findByIdAndDelete(reportingScaleId);
-        res.status(200).send("Reporting scale permanently deleted.");
-    } catch (error) {
-        res.status(400).send(error);
-    }
-}
-
-
 module.exports = {
     newScale,
     deleteScale,
     setActiveScale,
     fetchAllScalesByUser,
     fetchScaleById,
-    getActiveScale,
-    hardDeleteScale
+    getActiveScale
 }

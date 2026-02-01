@@ -12,6 +12,5 @@ router.get('/records', auth, ReportingScaleController.fetchAllScalesByUser );
 router.get('/:id', auth, ReportingScaleController.fetchScaleById );
 
 router.delete('/delete/:id', auth, ReportingScaleController.deleteScale );
-router.delete('/hard-delete/:id', auth, ReportingScaleController.hardDeleteScale );
 
 module.exports = router;

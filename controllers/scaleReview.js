@@ -5,11 +5,18 @@ const { scaleStatusTypes } = require('../utils/constants/scaleStatus');
 
 const createScaleReview = async (req, res) => {
     try {
-        const { question, response, reportingScaleId } = req.body;
+        const { questions, reportingScaleId } = req.body;
 
         // Validate required fields
-        if (!question || !response || !reportingScaleId) {
-            return res.status(400).send('Question, response, and reportingScaleId are required.');
+        if (!questions || !Array.isArray(questions) || questions.length === 0 || !reportingScaleId) {
+            return res.status(400).send('Questions array and reportingScaleId are required.');
+        }
+
+        // Validate each question has required fields
+        for (const q of questions) {
+            if (!q.question || !q.response) {
+                return res.status(400).send('Each question must have both question and response fields.');
+            }
         }
 
         // Verify the reporting scale exists and belongs to the user
@@ -22,8 +29,7 @@ const createScaleReview = async (req, res) => {
         }
 
         const scaleReview = new ScaleReview({
-            question,
-            response,
+            questions,
             reportingScaleId,
             userId: req.user._id,
             time: new Date()
@@ -85,7 +91,7 @@ const getScaleReviewById = async (req, res) => {
 
 const updateScaleReview = async (req, res) => {
     try {
-        const { question, response } = req.body;
+        const { questions } = req.body;
         const scaleReview = await ScaleReview.findById(req.params.id);
 
         if (!scaleReview) {
@@ -98,8 +104,19 @@ const updateScaleReview = async (req, res) => {
         }
 
         const updateData = {};
-        if (question) updateData.question = question;
-        if (response) updateData.response = response;
+        if (questions) {
+            // Validate questions array
+            if (!Array.isArray(questions) || questions.length === 0) {
+                return res.status(400).send('Questions must be a non-empty array.');
+            }
+            // Validate each question has required fields
+            for (const q of questions) {
+                if (!q.question || !q.response) {
+                    return res.status(400).send('Each question must have both question and response fields.');
+                }
+            }
+            updateData.questions = questions;
+        }
 
         const updatedScaleReview = await ScaleReview.findByIdAndUpdate(
             req.params.id,

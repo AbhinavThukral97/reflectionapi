@@ -9,6 +9,7 @@ router.patch('/update/:id', auth, uploadJournalMedia, JournalController.updateJo
 
 router.get('/records', auth, JournalController.fetchAllJournalsByUser );
 router.get('/month/:year/:month', auth, JournalController.fetchJournalsByMonth );
+router.get('/scale/:scaleId', auth, JournalController.fetchJournalsByScale );
 router.get('/:id', auth, JournalController.fetchJournalById );
 // router.get('/page/:number', auth, JournalController.fetchJournalByPageNumber );
 

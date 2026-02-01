@@ -1,14 +1,16 @@
 const { default: mongoose } = require("mongoose");
 
 const scaleReviewSchema = new mongoose.Schema({
-    question: {
-        type: String,
-        required: true,
-    },
-    response: {
-        type: String,
-        required: true,
-    },
+    questions: [{
+        question: {
+            type: String,
+            required: true,
+        },
+        response: {
+            type: String,
+            required: true,
+        }
+    }],
     reportingScaleId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'ReportingScale',
