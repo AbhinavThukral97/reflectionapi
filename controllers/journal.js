@@ -145,7 +145,7 @@ const fetchJournalById = async (req, res) => {
             return res.status(404).send("Journal not found.");
         }
 
-        const { userId, ...journalInfo } = journal._doc;
+        const { userId, ...journalInfo } = journal.toObject();
         return res.status(200).send(journalInfo);
     } catch (error) {
         res.status(400).send(error);

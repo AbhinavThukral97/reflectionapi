@@ -73,31 +73,33 @@ journalSchema.pre('save', function(next) {
 });
 
 // Decrypt description after finding
+const decryptDocDescription = (doc) => {
+    if (doc && doc.description) {
+        try {
+            // Check if the description is in encrypted format (contains colons)
+            // Encrypted format: iv:authTag:encryptedData
+            if (doc.description.includes(':') && doc.description.split(':').length === 3) {
+                doc.description = decrypt(doc.description);
+            }
+            // If it doesn't match encrypted format, it's plain text - leave as is
+        } catch (error) {
+            console.error('Failed to decrypt description:', error);
+            // Keep original value if decryption fails
+        }
+    }
+};
+
 journalSchema.post('find', function(docs) {
     if (Array.isArray(docs)) {
-        docs.forEach(doc => {
-            if (doc.description) {
-                try {
-                    doc.description = decrypt(doc.description);
-                } catch (error) {
-                    console.error('Failed to decrypt description:', error);
-                    doc.description = null;
-                }
-            }
-        });
+        docs.forEach(decryptDocDescription);
     }
 });
 
-journalSchema.post('findOne', function(doc) {
-    if (doc && doc.description) {
-        try {
-            doc.description = decrypt(doc.description);
-        } catch (error) {
-            console.error('Failed to decrypt description:', error);
-            doc.description = null;
-        }
-    }
-});
+journalSchema.post('findOne', decryptDocDescription);
+journalSchema.post('findOneAndUpdate', decryptDocDescription);
+
+// Use init hook as fallback for all query types including findById
+journalSchema.post('init', decryptDocDescription);
 
 // Helper method to decrypt description
 journalSchema.methods.getDecryptedDescription = function() {

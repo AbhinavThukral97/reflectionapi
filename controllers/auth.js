@@ -148,7 +148,9 @@ const login = async (req, res) => {
                 id: user._id,
                 name: user.name,
                 email: user.email,
-                userType: user.userType
+                userType: user.userType,
+                phase: user.phase,
+                onboardingPreferences: user.onboardingPreferences
             }
         });
     } catch (error) {
@@ -361,12 +363,123 @@ const setUserPhase = async (req, res) => {
     }
 }
 
+const updatePhase = async (req, res) => {
+    try {
+        const { phase } = req.body;
+        const userId = req.user._id;
+
+        if (!phase || ![1, 2].includes(phase)) {
+            return res.status(400).send('Phase must be 1 or 2');
+        }
+
+        const user = await User.findByIdAndUpdate(
+            userId,
+            { $set: { phase } },
+            { new: true, runValidators: true }
+        );
+
+        if (!user) {
+            return res.status(404).send('User not found');
+        }
+
+        // Log audit trail
+        await logAudit({
+            userId: user._id,
+            action: 'UPDATE',
+            resource: 'UserPhase',
+            resourceId: user._id,
+            req,
+            success: true,
+            details: `User updated their phase to ${phase}`
+        });
+
+        res.status(200).send({
+            message: `Successfully updated phase to ${phase}`,
+            phase: user.phase
+        });
+    } catch (error) {
+        console.error('Update phase error:', error);
+        res.status(500).send('Failed to update phase');
+    }
+}
+
+const changePassword = async (req, res) => {
+    try {
+        const { currentPassword, newPassword } = req.body;
+        const userId = req.user._id;
+
+        // Validate input
+        if (!currentPassword || !newPassword) {
+            return res.status(400).send('Current password and new password are required');
+        }
+
+        if (newPassword.length < 8) {
+            return res.status(400).send('New password must be at least 8 characters long');
+        }
+
+        // Find user
+        const user = await User.findById(userId);
+        if (!user) {
+            return res.status(404).send('User not found');
+        }
+
+        // Verify current password
+        const validPassword = await bcrypt.compare(currentPassword, user.password);
+        if (!validPassword) {
+            // Log failed attempt
+            await logAudit({
+                userId: user._id,
+                action: 'PASSWORD_CHANGE_FAILED',
+                resource: 'User',
+                resourceId: user._id,
+                req,
+                success: false,
+                details: 'Invalid current password'
+            });
+            return res.status(400).send('Current password is incorrect');
+        }
+
+        // Check if new password is same as current
+        const sameAsOld = await bcrypt.compare(newPassword, user.password);
+        if (sameAsOld) {
+            return res.status(400).send('New password must be different from current password');
+        }
+
+        // Hash new password
+        const salt = await bcrypt.genSalt(12);
+        const hashedPassword = await bcrypt.hash(newPassword, salt);
+
+        // Update password
+        user.password = hashedPassword;
+        user.lastPasswordChange = new Date();
+        await user.save();
+
+        // Log successful password change
+        await logAudit({
+            userId: user._id,
+            action: 'PASSWORD_CHANGE',
+            resource: 'User',
+            resourceId: user._id,
+            req,
+            success: true,
+            details: 'Password changed successfully'
+        });
+
+        res.status(200).send({ message: 'Password changed successfully' });
+    } catch (error) {
+        console.error('Change password error:', error);
+        res.status(500).send('Failed to change password');
+    }
+}
+
 module.exports = {
     registerUser,
     login,
     updatePreferences,
     getPreferences,
     getPhase,
+    updatePhase,
     setAllUsersPhase,
-    setUserPhase
+    setUserPhase,
+    changePassword
 }

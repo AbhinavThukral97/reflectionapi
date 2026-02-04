@@ -9,6 +9,8 @@ router.post('/login', AuthController.login );
 router.patch('/preferences', auth, AuthController.updatePreferences);
 router.get('/preferences', auth, AuthController.getPreferences);
 router.get('/phase', auth, AuthController.getPhase);
+router.patch('/phase', auth, AuthController.updatePhase);
+router.patch('/change-password', auth, AuthController.changePassword);
 
 // Admin routes for phase management
 router.post('/admin/phase/all', admin, AuthController.setAllUsersPhase);
