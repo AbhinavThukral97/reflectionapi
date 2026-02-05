@@ -51,6 +51,7 @@ const rateLimitStore = new Map();
 /**
  * Rate limiting middleware to prevent brute force attacks
  * HIPAA requires protection against unauthorized access attempts
+ * Privacy-preserving: Uses hashed identifiers instead of storing raw IPs
  */
 const rateLimit = (options = {}) => {
     const {
@@ -61,15 +62,27 @@ const rateLimit = (options = {}) => {
     } = options;
 
     return (req, res, next) => {
-        const key = req.ip || req.connection.remoteAddress;
+        const crypto = require('crypto');
+
+        // Use user ID if authenticated, otherwise use hashed IP
+        // This way we never store raw IP addresses
+        let identifier;
+        if (req.user && req.user._id) {
+            identifier = req.user._id.toString();
+        } else {
+            const ip = req.ip || req.connection.remoteAddress || 'unknown';
+            // Hash the IP address so we don't store it directly
+            identifier = crypto.createHash('sha256').update(ip + process.env.RATE_LIMIT_SALT || 'default-salt').digest('hex');
+        }
+
         const now = Date.now();
 
-        // Get or create record for this IP
-        let record = rateLimitStore.get(key);
+        // Get or create record for this identifier
+        let record = rateLimitStore.get(identifier);
 
         if (!record) {
             record = { count: 0, resetTime: now + windowMs };
-            rateLimitStore.set(key, record);
+            rateLimitStore.set(identifier, record);
         }
 
         // Reset if window has passed
@@ -111,6 +124,16 @@ const authRateLimit = rateLimit({
 const apiRateLimit = rateLimit({
     windowMs: 15 * 60 * 1000,
     maxRequests: 100
+});
+
+/**
+ * Global rate limiting for all endpoints (catch-all)
+ * More generous than specific endpoint limits
+ */
+const globalRateLimit = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    maxRequests: 200, // Higher limit for general use
+    message: 'Too many requests from this IP, please try again later.'
 });
 
 /**
@@ -195,6 +218,7 @@ module.exports = {
     rateLimit,
     authRateLimit,
     apiRateLimit,
+    globalRateLimit,
     sanitizeInput,
     sessionTimeout
 };

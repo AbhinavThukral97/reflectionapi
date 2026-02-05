@@ -8,6 +8,7 @@ const {
     securityHeaders,
     authRateLimit,
     apiRateLimit,
+    globalRateLimit,
     sanitizeInput,
     sessionTimeout
 } = require('./middleware/security');
@@ -37,6 +38,9 @@ app.use(enforceHTTPS);
 // SECURITY: Set security headers
 app.use(securityHeaders);
 
+// SECURITY: Global rate limiting for all requests
+app.use(globalRateLimit);
+
 // SECURITY: Sanitize user input
 app.use(sanitizeInput);
 
@@ -56,6 +60,7 @@ const journalRoutes = require('./routes/journal')
 const reportingScaleRoutes = require('./routes/scale')
 const scaleReviewRoutes = require('./routes/scaleReview')
 const gdprRoutes = require('./routes/gdpr')
+const researcherRoutes = require('./routes/researcher')
 
 // Log all incoming requests for debugging
 app.use((req, res, next) => {
@@ -70,6 +75,7 @@ app.use('/api/gdpr', apiRateLimit, gdprRoutes) // GDPR compliance endpoints
 app.use('/api/journal', apiRateLimit, sessionTimeout, journalRoutes) // Session timeout for PHI access
 app.use('/api/scale', apiRateLimit, sessionTimeout, reportingScaleRoutes)
 app.use('/api/scale-review', apiRateLimit, sessionTimeout, scaleReviewRoutes)
+app.use('/api/researcher', apiRateLimit, sessionTimeout, researcherRoutes) // Researcher endpoints with PHI access restrictions
 
 // Error handling middleware
 app.use((err, req, res, next) => {
