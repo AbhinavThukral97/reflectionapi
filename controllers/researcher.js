@@ -169,11 +169,33 @@ const getUserInfo = async (req, res) => {
     }
 };
 
+// Get list of all participant user IDs
+const getParticipants = async (req, res) => {
+    try {
+        const { userTypes } = require('../utils/constants/user');
+
+        // Fetch only participants with user IDs only (no PII)
+        const participants = await User.find({
+            userType: userTypes.participant,
+            isAnonymized: false // Exclude anonymized users for GDPR compliance
+        })
+        .select('_id')
+        .sort({ created: -1 });
+
+        // Return just the IDs as an array
+        const participantIds = participants.map(p => p._id);
+        res.status(200).send(participantIds);
+    } catch (error) {
+        res.status(400).send(error);
+    }
+};
+
 module.exports = {
     getUserJournals,
     getUserJournalsByMonth,
     getUserScales,
     getUserScaleReviews,
     getUserScaleReviewsByMonth,
-    getUserInfo
+    getUserInfo,
+    getParticipants
 };

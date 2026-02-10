@@ -75,7 +75,7 @@ app.use('/api/gdpr', apiRateLimit, gdprRoutes) // GDPR compliance endpoints
 app.use('/api/journal', apiRateLimit, sessionTimeout, journalRoutes) // Session timeout for PHI access
 app.use('/api/scale', apiRateLimit, sessionTimeout, reportingScaleRoutes)
 app.use('/api/scale-review', apiRateLimit, sessionTimeout, scaleReviewRoutes)
-app.use('/api/researcher', apiRateLimit, sessionTimeout, researcherRoutes) // Researcher endpoints with PHI access restrictions
+app.use('/api/researcher', apiRateLimit, sessionTimeout, researcherRoutes) // Researcher and Admin endpoints with PHI access restrictions
 
 // Error handling middleware
 app.use((err, req, res, next) => {
