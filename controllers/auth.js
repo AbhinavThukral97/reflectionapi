@@ -32,7 +32,7 @@ const registerUser = async (req, res) => {
             email: value.data.email,
             phone: value.data.phone, // Will be encrypted by pre-save hook (which also sets phoneHash)
             password: hashedPassword,
-            userType: value.data.user,
+            userType: value.data.userType,
             access: accessTypes.enabled,
             createdBy: userTypes.admin,
             created: new Date(),

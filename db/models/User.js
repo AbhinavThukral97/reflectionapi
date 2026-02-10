@@ -22,6 +22,12 @@ const userSchema = new mongoose.Schema({
         required: true,
         min: 10,
     },
+    // Hash of phone for duplicate checking (since phone is encrypted)
+    phoneHash: {
+        type: String,
+        unique: true,
+        sparse: true
+    },
     password: {
         type: String,
         required: true,

@@ -7,7 +7,7 @@ const ValidUser = z.object({
     email: z.email(),
     phone: z.e164(),
     password: z.string().min(6),
-    userType: z.literal(Object.values(userTypes)),
+    userType: z.enum([userTypes.participant, userTypes.admin, userTypes.researcher]),
     createdBy: z.string(),
     gdprConsent: z.boolean().optional(),
     dataProcessingConsent: z.boolean().optional()
