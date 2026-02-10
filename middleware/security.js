@@ -57,12 +57,15 @@ const rateLimit = (options = {}) => {
     const {
         windowMs = 15 * 60 * 1000, // 15 minutes
         maxRequests = 100, // limit each IP to 100 requests per windowMs
+        maxRequestsResearcher = 500, // Higher limit for researchers
+        maxRequestsAdmin = 1000, // Higher limit for admins
         message = 'Too many requests, please try again later.',
         skipSuccessfulRequests = false
     } = options;
 
     return (req, res, next) => {
         const crypto = require('crypto');
+        const { userTypes } = require('../utils/constants/user');
 
         // Use user ID if authenticated, otherwise use hashed IP
         // This way we never store raw IP addresses
@@ -73,6 +76,16 @@ const rateLimit = (options = {}) => {
             const ip = req.ip || req.connection.remoteAddress || 'unknown';
             // Hash the IP address so we don't store it directly
             identifier = crypto.createHash('sha256').update(ip + process.env.RATE_LIMIT_SALT || 'default-salt').digest('hex');
+        }
+
+        // Determine rate limit based on user type
+        let effectiveMaxRequests = maxRequests;
+        if (req.user && req.user.userType) {
+            if (req.user.userType === userTypes.admin) {
+                effectiveMaxRequests = maxRequestsAdmin;
+            } else if (req.user.userType === userTypes.researcher) {
+                effectiveMaxRequests = maxRequestsResearcher;
+            }
         }
 
         const now = Date.now();
@@ -92,7 +105,7 @@ const rateLimit = (options = {}) => {
         }
 
         // Check if limit exceeded
-        if (record.count >= maxRequests) {
+        if (record.count >= effectiveMaxRequests) {
             res.setHeader('Retry-After', Math.ceil((record.resetTime - now) / 1000));
             return res.status(429).send(message);
         }
@@ -101,8 +114,8 @@ const rateLimit = (options = {}) => {
         record.count++;
 
         // Set rate limit headers
-        res.setHeader('X-RateLimit-Limit', maxRequests);
-        res.setHeader('X-RateLimit-Remaining', Math.max(0, maxRequests - record.count));
+        res.setHeader('X-RateLimit-Limit', effectiveMaxRequests);
+        res.setHeader('X-RateLimit-Remaining', Math.max(0, effectiveMaxRequests - record.count));
         res.setHeader('X-RateLimit-Reset', new Date(record.resetTime).toISOString());
 
         next();
@@ -133,6 +146,8 @@ const apiRateLimit = rateLimit({
 const globalRateLimit = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
     maxRequests: 200, // Higher limit for general use
+    maxRequestsResearcher: 1000, // Even higher for researchers
+    maxRequestsAdmin: 2000, // Highest for admins
     message: 'Too many requests from this IP, please try again later.'
 });
 
