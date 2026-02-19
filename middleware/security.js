@@ -56,9 +56,9 @@ const rateLimitStore = new Map();
 const rateLimit = (options = {}) => {
     const {
         windowMs = 15 * 60 * 1000, // 15 minutes
-        maxRequests = 100, // limit each IP to 100 requests per windowMs
-        maxRequestsResearcher = 500, // Higher limit for researchers
-        maxRequestsAdmin = 1000, // Higher limit for admins
+        maxRequests = 200, // limit each IP to 200 requests per windowMs
+        maxRequestsResearcher = 1000, // Higher limit for researchers
+        maxRequestsAdmin = 2000, // Higher limit for admins
         message = 'Too many requests, please try again later.',
         skipSuccessfulRequests = false
     } = options;
@@ -136,7 +136,7 @@ const authRateLimit = rateLimit({
  */
 const apiRateLimit = rateLimit({
     windowMs: 15 * 60 * 1000,
-    maxRequests: 100
+    maxRequests: 200
 });
 
 /**
@@ -145,9 +145,9 @@ const apiRateLimit = rateLimit({
  */
 const globalRateLimit = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    maxRequests: 200, // Higher limit for general use
-    maxRequestsResearcher: 1000, // Even higher for researchers
-    maxRequestsAdmin: 2000, // Highest for admins
+    maxRequests: 400, // Higher limit for general use
+    maxRequestsResearcher: 2000, // Even higher for researchers
+    maxRequestsAdmin: 4000, // Highest for admins
     message: 'Too many requests from this IP, please try again later.'
 });
 
