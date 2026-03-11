@@ -56,7 +56,7 @@ const rateLimitStore = new Map();
 const rateLimit = (options = {}) => {
     const {
         windowMs = 15 * 60 * 1000, // 15 minutes
-        maxRequests = 200, // limit each IP to 200 requests per windowMs
+        maxRequests = 1000, // limit each IP to 200 requests per windowMs
         maxRequestsResearcher = 1000, // Higher limit for researchers
         maxRequestsAdmin = 2000, // Higher limit for admins
         message = 'Too many requests, please try again later.',
