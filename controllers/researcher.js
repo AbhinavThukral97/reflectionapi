@@ -5,7 +5,7 @@ const ScaleReview = require('../db/models/ScaleReview');
 const { journalStatusTypes } = require('../utils/constants/journalStatus');
 const { scaleStatusTypes } = require('../utils/constants/scaleStatus');
 
-// Get user's journals with limited fields (reportedValue, journalDate, created, lastUpdated only)
+// Get user's journals (score, dates, and annotation metadata: description, tags, mediaLinks)
 const getUserJournals = async (req, res) => {
     try {
         const { userId } = req.params;
@@ -16,12 +16,12 @@ const getUserJournals = async (req, res) => {
             return res.status(404).send('User not found.');
         }
 
-        // Fetch journals with only the allowed fields
+        // Fetch journals with annotation metadata included
         const journals = await Journal.find({
             userId: userId,
             status: journalStatusTypes.active
         })
-        .select('reportedValue journalDate created lastUpdated reportingScaleId')
+        .select('reportedValue journalDate created lastUpdated reportingScaleId description tags mediaLinks')
         .sort({ journalDate: -1 });
 
         res.status(200).send(journals);
@@ -30,7 +30,7 @@ const getUserJournals = async (req, res) => {
     }
 };
 
-// Get user's journals by month with limited fields
+// Get user's journals by month (score, dates, and annotation metadata)
 const getUserJournalsByMonth = async (req, res) => {
     try {
         const { userId, year, month } = req.params;
@@ -58,7 +58,7 @@ const getUserJournalsByMonth = async (req, res) => {
                 $lte: endDate
             }
         })
-        .select('reportedValue journalDate created lastUpdated reportingScaleId')
+        .select('reportedValue journalDate created lastUpdated reportingScaleId description tags mediaLinks')
         .sort({ journalDate: -1 });
 
         res.status(200).send(journals);

@@ -9,7 +9,7 @@ router.get('/participants', adminOrResearcher, ResearcherController.getParticipa
 // User info endpoints (phase and onboarding preferences - read-only)
 router.get('/user/:userId', adminOrResearcher, ResearcherController.getUserInfo);
 
-// Journal endpoints (limited fields: reportedValue, journalDate, created, lastUpdated only)
+// Journal endpoints (score, dates, and annotation metadata: description, tags, mediaLinks)
 router.get('/user/:userId/journals', adminOrResearcher, ResearcherController.getUserJournals);
 router.get('/user/:userId/journals/month/:year/:month', adminOrResearcher, ResearcherController.getUserJournalsByMonth);
 
