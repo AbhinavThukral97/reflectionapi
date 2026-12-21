@@ -5,6 +5,16 @@ const { ValidateJournal } = require('../validation/journal')
 const { journalStatusTypes } = require('../utils/constants/journalStatus')
 const z = require('zod/v4')
 
+const resolveSubmissionPhase = async (userId, requestedPhase) => {
+    if (requestedPhase === 1 || requestedPhase === 2) {
+        return requestedPhase;
+    }
+
+    const user = await User.findById(userId).select('phase');
+    const userPhase = Number(user?.phase);
+    return userPhase === 2 ? 2 : 1;
+};
+
 const newJournal = async (req, res) => {
     try {
         const value = await ValidateJournal(req.body);
@@ -23,6 +33,8 @@ const newJournal = async (req, res) => {
             return res.status(400).send("Reported value must be in the reporting scale range.");
         }
 
+        const phase = await resolveSubmissionPhase(req.user._id, value.data.phase);
+
         const newJournalEntry = new Journal({
             userId: req.user._id,
             reportingScaleId: fetchedReportingScale._id,
@@ -31,6 +43,7 @@ const newJournal = async (req, res) => {
             mediaLinks: value.data.mediaLinks || [],
             tags: value.data.tags || [],
             description: value.data.description || '',
+            phase,
             lastUpdated: new Date(),
             created: new Date(),
             status: journalStatusTypes.active,
@@ -72,6 +85,12 @@ const updateJournal = async (req, res) => {
             return res.status(400).send("Reported value must be in the reporting scale range.");
         }
 
+        const phase = value.data.phase === 1 || value.data.phase === 2
+            ? value.data.phase
+            : (fetchedJournalEntry.phase === 1 || fetchedJournalEntry.phase === 2
+                ? fetchedJournalEntry.phase
+                : await resolveSubmissionPhase(req.user._id));
+
         const updatedJournal = await Journal.findByIdAndUpdate(
             journalId,
             {
@@ -81,6 +100,7 @@ const updateJournal = async (req, res) => {
                 mediaLinks: value.data.mediaLinks || [],
                 tags: value.data.tags || [],
                 description: value.data.description || '',
+                phase,
                 lastUpdated: new Date(),
             },
             { new: true }

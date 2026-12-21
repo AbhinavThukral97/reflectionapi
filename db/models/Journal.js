@@ -42,6 +42,14 @@ const journalSchema = new mongoose.Schema({
         required: true,
         index: true
     },
+    // App phase at submission time (1 or 2). Needed so Phase 2 reports
+    // without annotations can still be counted correctly.
+    phase: {
+        type: Number,
+        enum: [1, 2],
+        required: false,
+        index: true,
+    },
     lastUpdated: {
         type: Date,
         required: true,
